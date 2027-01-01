@@ -1,0 +1,70 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2f5d50"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
+<title>Mein Tagebuch</title>
+<style>
+:root{--bg:#f3efe6;--card:#fffdf8;--ink:#23302b;--mute:#6b746f;--acc:#2f5d50;--line:#e2dccf}
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 90px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+header h1{font-size:20px;margin:0}.nav{display:flex;gap:6px;align-items:center}
+button{font:inherit;border:0;border-radius:10px;background:var(--line);color:var(--ink);padding:8px 12px;cursor:pointer}
+button.p{background:var(--acc);color:#fff}
+.card{background:var(--card);margin:0 12px 12px;border-radius:16px;padding:14px;border:1px solid var(--line)}
+h2{font-size:15px;margin:0 0 10px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.bristol{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.bristol button{padding:10px 0;font-weight:600}.bristol button.on{background:var(--acc);color:#fff}
+.hint{font-size:13px;color:var(--mute);margin-top:8px;min-height:18px}
+input,textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+input[type=range]{padding:0;accent-color:var(--acc)}
+.big{font-size:28px;font-weight:700;text-align:center;min-width:48px;flex:0}
+ul{list-style:none;padding:0;margin:10px 0 0}li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+li .t{color:var(--mute);font-variant-numeric:tabular-nums;flex:0 0 46px}li .x{margin-left:auto;background:none;color:var(--mute);padding:0 4px}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;background:none}.tabs button.on{color:var(--acc);font-weight:700}
+.hist{font-size:14px}.hist .d{font-weight:700}.hist div{margin:2px 0}
+</style></head><body>
+<header><h1 id="title">Heute</h1><div class="nav"><button id="prev">‹</button><button id="today">Heute</button><button id="next">›</button></div></header>
+<main id="day">
+<section class="card"><h2>Stuhlform (Bristol)</h2>
+<div class="bristol" id="bristol"></div><div class="hint" id="bhint">Tippen zum Eintragen</div><ul id="stools"></ul></section>
+<section class="card"><h2>Stress</h2><div class="row"><input type="range" id="stress" min="1" max="10" value="5"><div class="big" id="sval">–</div></div><div class="hint">1 = entspannt, 10 = extrem</div></section>
+<section class="card"><h2>Schlaf</h2><div class="row"><label>Ins Bett<input type="time" id="bed"></label><label>Aufgestanden<input type="time" id="wake"></label></div><div class="hint" id="shint"></div></section>
+<section class="card"><h2>Essen</h2><div class="row"><input type="time" id="ftime" style="flex:0 0 100px"><input id="food" placeholder="Was hast du gegessen?"></div>
+<button class="p" id="addfood" style="width:100%;margin-top:8px">Hinzufügen</button><ul id="foods"></ul></section>
+<section class="card"><h2>Notiz</h2><textarea id="note" rows="2" placeholder="Symptome, Besonderheiten…"></textarea></section>
+</main>
+<main id="history" hidden>
+<section class="card"><h2>Verlauf</h2><div id="hlist" class="hist"></div></section>
+<section class="card"><h2>Daten sichern</h2><div class="row"><button class="p" id="exp">Export (JSON)</button><button id="imp">Import</button></div><input type="file" id="file" accept=".json" hidden><div class="hint">Daten liegen nur auf diesem iPhone. Regelmäßig exportieren.</div></section>
+</main>
+<nav class="tabs"><button class="on" data-t="day">Tag</button><button data-t="history">Verlauf</button></nav>
+<script>
+const B=['','Harte Klumpen','Wurstförmig, klumpig','Wurst mit Rissen','Glatt & weich (ideal)','Weiche Stücke','Breiig','Flüssig'];
+const K='tagebuch-v1';let db=JSON.parse(localStorage.getItem(K)||'{}');
+const $=id=>document.getElementById(id);const iso=d=>d.toLocaleDateString('sv');
+let cur=new Date();const now=()=>new Date().toTimeString().slice(0,5);
+const day=()=>db[iso(cur)]||(db[iso(cur)]={stools:[],foods:[],stress:null,bed:'',wake:'',note:''});
+const save=()=>localStorage.setItem(K,JSON.stringify(db));
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function sleep(b,w){if(!b||!w)return'';let [bh,bm]=b.split(':').map(Number),[wh,wm]=w.split(':').map(Number);let m=(wh*60+wm)-(bh*60+bm);if(m<0)m+=1440;return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'}
+for(let i=1;i<=7;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{day().stools.push({t:now(),v:i});save();render();$('bhint').textContent='Typ '+i+': '+B[i]};b.onpointerenter=()=>$('bhint').textContent='Typ '+i+': '+B[i];$('bristol').append(b)}
+function list(el,arr,fmt,key){el.innerHTML='';arr.slice().sort((a,b)=>a.t.localeCompare(b.t)).forEach(x=>{const li=document.createElement('li');li.innerHTML='<span class="t">'+x.t+'</span><span>'+fmt(x)+'</span><button class="x">✕</button>';li.querySelector('.x').onclick=()=>{const a=day()[key];a.splice(a.indexOf(x),1);save();render()};el.append(li)})}
+function render(){const d=day(),t=iso(cur)===iso(new Date());
+$('title').textContent=t?'Heute':cur.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+list($('stools'),d.stools,x=>'Typ '+x.v+' – '+B[x.v],'stools');list($('foods'),d.foods,x=>esc(x.f),'foods');
+$('stress').value=d.stress||5;$('sval').textContent=d.stress||'–';$('bed').value=d.bed;$('wake').value=d.wake;$('note').value=d.note;
+$('shint').textContent=sleep(d.bed,d.wake)?'Schlafdauer: '+sleep(d.bed,d.wake):'';$('ftime').value=now()}
+$('stress').oninput=e=>{day().stress=+e.target.value;save();$('sval').textContent=e.target.value};
+['bed','wake','note'].forEach(k=>$(k).onchange=e=>{day()[k]=e.target.value;save();render()});
+$('addfood').onclick=()=>{const f=$('food').value.trim();if(!f)return;day().foods.push({t:$('ftime').value||now(),f});$('food').value='';save();render()};
+$('food').onkeydown=e=>{if(e.key==='Enter')$('addfood').click()};
+$('prev').onclick=()=>{cur.setDate(cur.getDate()-1);render()};$('next').onclick=()=>{cur.setDate(cur.getDate()+1);render()};$('today').onclick=()=>{cur=new Date();render()};
+function hist(){const ks=Object.keys(db).filter(k=>{const d=db[k];return d.stools.length||d.foods.length||d.stress||d.bed||d.note}).sort().reverse();
+$('hlist').innerHTML=ks.length?ks.map(k=>{const d=db[k];return'<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="d">'+new Date(k+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+'</div><div>Stuhl: '+(d.stools.map(s=>s.v).join(', ')||'–')+' · Stress: '+(d.stress||'–')+' · Schlaf: '+(sleep(d.bed,d.wake)||'–')+'</div><div>Essen: '+(d.foods.map(f=>esc(f.f)).join(', ')||'–')+'</div>'+(d.note?'<div>Notiz: '+esc(d.note)+'</div>':'')+'</div>'}).join(''):'<div class="hint">Noch keine Einträge.</div>'}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('day').hidden=b.dataset.t!=='day';$('history').hidden=b.dataset.t!=='history';if(b.dataset.t==='history')hist();else render()});
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='tagebuch-'+iso(new Date())+'.json';a.click()};
+$('imp').onclick=()=>$('file').click();$('file').onchange=async e=>{try{db=Object.assign(db,JSON.parse(await e.target.files[0].text()));save();hist()}catch{}};
+render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
