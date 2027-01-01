@@ -60,6 +60,7 @@ li .t{color:var(--mute);font-variant-numeric:tabular-nums;flex:0 0 46px}li .x{ma
 <main id="history" hidden>
 <section class="card"><h2>Verlauf</h2><div id="hlist" class="hist"></div></section>
 <section class="card"><h2>Daten sichern</h2><div class="row"><button class="p" id="exp">Export (JSON)</button><button id="imp">Import</button></div><input type="file" id="file" accept=".json" hidden><div class="hint">Daten liegen nur auf diesem iPhone. Regelmäßig exportieren.</div></section>
+<section class="card"><h2>App-Update</h2><div id="ver"></div><button class="wide" id="upd">Nach Update suchen</button><div class="hint" id="updmsg" role="status">Updates kommen automatisch, wenn du die App öffnest.</div></section>
 </main>
 <nav class="tabs"><button class="on" data-t="day">Tag</button><button data-t="ai">Analyse</button><button data-t="history">Verlauf</button></nav>
 <script>
@@ -150,5 +151,19 @@ catch(e){msg=e instanceof AppError?e.message:e.name==='AbortError'?'Die Analyse 
 busy='';$('aimsg').className=msg?'hint err':'hint';$('aimsg').textContent=msg;renderAI()};
 $('keysave').onclick=()=>{const v=$('key').value.trim();if(!v)return;localStorage.setItem(KEY,v);$('key').value='';$('aimsg').textContent='';renderAI()};
 $('keydel').onclick=()=>{localStorage.removeItem(KEY);renderAI()};
-render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// --- Automatische Updates --- (VERSION und sw.js bei jeder Änderung gemeinsam hochzählen)
+const VERSION=4;$('ver').textContent='Version '+VERSION;
+render();
+if('serviceWorker'in navigator){const sw=navigator.serviceWorker;let had=!!sw.controller,ready=false,reg=null;
+// Nur neu laden, wenn dabei keine angefangene Eingabe verloren geht
+const safe=()=>!busy&&!$('food').value&&!$('key').value&&!manual.stime&&!manual.ftime&&iso(cur)===iso(new Date())&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+const apply=()=>{if(ready&&safe()){ready=false;location.reload()}};
+const check=()=>reg?reg.update().catch(()=>{}):Promise.resolve();
+sw.addEventListener('controllerchange',()=>{if(!had){had=true;return}ready=true;$('updmsg').textContent='Update ist da und wird gleich geladen.';apply()});
+sw.register('sw.js',{updateViaCache:'none'}).then(x=>{reg=x;check()}).catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){apply();check()}});
+setInterval(apply,5000);setInterval(check,1800000);
+$('upd').onclick=async()=>{const m=$('updmsg');if(!reg){m.textContent='Update-Suche ist gerade nicht möglich.';return}
+m.textContent='Suche …';try{const x=await reg.update();if(ready)apply();else m.textContent=x&&(x.installing||x.waiting)?'Update gefunden, wird geladen …':'Du hast die neueste Version.'}catch{m.textContent='Keine Verbindung. Versuch es später noch einmal.'}}}
+else $('upd').hidden=true;
 </script></body></html>
